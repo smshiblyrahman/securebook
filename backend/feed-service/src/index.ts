@@ -1,12 +1,11 @@
 import express from 'express';
 import cors from 'cors';
 import jwt from 'jsonwebtoken';
-import axios from 'axios';
+import { getFeed } from './services/feed.service';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3003', 10);
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-const POST_SERVICE_URL = process.env.POST_SERVICE_URL || 'http://localhost:3002';
 
 interface JwtPayload {
   userId: string;
@@ -38,17 +37,16 @@ app.get('/health', (_req, res) => {
 
 app.get('/api/feed', authMiddleware, async (req, res) => {
   try {
+    const userId = (req as express.Request & { user?: JwtPayload }).user?.userId;
     const token = req.headers.authorization;
+    if (!userId || !token) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
     const page = parseInt(String(req.query.page)) || 1;
     const limit = Math.min(parseInt(String(req.query.limit)) || 20, 50);
-    const response = await axios.get(`${POST_SERVICE_URL}/api/posts`, {
-      headers: { Authorization: token },
-      timeout: 5000,
-    }).catch(() => ({ data: [] }));
-    const all = Array.isArray(response.data) ? response.data : [];
-    const start = (page - 1) * limit;
-    const posts = all.slice(start, start + limit);
-    res.json({ posts, hasMore: all.length >= start + limit });
+    const result = await getFeed(userId, token, page, limit);
+    res.json(result);
   } catch (e) {
     console.error(e);
     res.json({ posts: [], hasMore: false });

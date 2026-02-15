@@ -6,22 +6,32 @@ A secure, scalable social networking platform (Facebook-style clone) with micros
 
 - **Frontend**: Next.js 14 (App Router), TypeScript, Tailwind CSS, Zustand, React Query
 - **Backend**: Node.js, Express, TypeScript
-- **Databases**: PostgreSQL, Redis (with more planned: MongoDB, Elasticsearch, etc.)
+- **Databases**: PostgreSQL, Redis, MongoDB
+- **Message broker**: RabbitMQ
+- **Storage**: MinIO (S3-compatible)
 - **API Gateway**: JWT auth, rate limiting, service routing
 
 ## Project Structure
 
 ```
 securebook/
-├── frontend/                 # Next.js app (port 3000 in dev, or 3100 in Docker)
+├── frontend/                 # Next.js app (port 3001 in dev)
 ├── backend/
-│   ├── api-gateway/          # Port 3000 (or 3000 when frontend runs elsewhere)
-│   ├── user-service/         # Port 3001 – auth, profiles, friends
+│   ├── api-gateway/          # Port 3000
+│   ├── user-service/        # Port 3001 – auth, profiles, friends
 │   ├── post-service/         # Port 3002 – posts CRUD
-│   └── feed-service/         # Port 3003 – feed aggregation
+│   ├── feed-service/         # Port 3003 – feed + ranking + Redis cache
+│   ├── messaging-service/   # Port 3004 – messages, Socket.io, RabbitMQ
+│   ├── notification-service/ # Port 3005 – notifications, RabbitMQ consumer, Socket.io
+│   ├── call-service/         # Port 3006 – WebRTC signaling, Socket.io
+│   ├── media-service/        # Port 3007 – MinIO, Sharp (image/video upload)
+│   ├── search-service/       # Port 3008 – PostgreSQL full-text search
+│   ├── analytics-service/    # Port 3009 – event tracking, RabbitMQ consumer
+│   └── story-service/        # Port 3010 – 24h stories, MongoDB, cleanup cron
 ├── database/schemas/postgres/
 ├── infrastructure/
 │   └── docker-compose.yml
+├── tests/e2e/                # Playwright E2E tests
 └── docs/
 ```
 
@@ -82,7 +92,7 @@ Set `NEXT_PUBLIC_API_URL=http://localhost:3000` so the app talks to the API gate
 
 ### 6. Use the app
 
-- Open **http://localhost:3000** (or the port Next.js prints, e.g. 3000 if gateway is on another port).
+- Open **http://localhost:3001** (frontend; gateway is on 3000).
 - Sign up at **/register**, then log in.
 - Create posts and view the feed at **/feed**.
 
@@ -95,7 +105,20 @@ cd infrastructure
 docker-compose up -d
 ```
 
-This starts Postgres, Redis, API Gateway, user-service, post-service, and feed-service. Run the frontend locally (see step 5 above) with `NEXT_PUBLIC_API_URL=http://localhost:3000`.
+This starts Postgres, Redis, MongoDB, RabbitMQ, MinIO, API Gateway, and all microservices (user, post, feed, messaging, notification, call, media, search, analytics, story). Run the frontend locally (see step 5 above) with `NEXT_PUBLIC_API_URL=http://localhost:3000`.
+
+## E2E Tests (Playwright)
+
+With the frontend and backend running:
+
+```bash
+cd tests/e2e
+npm install
+npx playwright install chromium
+PLAYWRIGHT_BASE_URL=http://localhost:3001 npm test
+```
+
+See `tests/e2e/README.md` for more options.
 
 ## API Overview
 
